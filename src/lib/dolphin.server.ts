@@ -3,12 +3,16 @@
  * Gateway calls and the read-only SQL executor.
  */
 
+import { getStatementType, isReadOnlySql } from "./sql-kind";
+
 export type ExplanationStep = { code: string; text: string };
 
 export type GeneratedQuery = {
   sql: string;
   explanation: ExplanationStep[];
   notes: string;
+  statementType: string;
+  runnable: boolean;
 };
 
 export type Cell = string | number | boolean | null;
@@ -87,22 +91,27 @@ export async function generateSqlFromPrompt(
   const raw = await callGateway([
     {
       role: "system",
-      content: `You are a senior PostgreSQL engineer inside "Dolphin AI Studio".
-Translate the user's natural-language request into ONE read-only SQL SELECT statement for this schema:
+      content: `You are a senior PostgreSQL engineer and SQL teacher inside "Dolphin AI Studio".
+Write the SQL that does EXACTLY what the user asked for. Never answer a different question.
+
+The sample database has this schema:
 
 ${DEMO_SCHEMA}
 
 Rules:
-- PostgreSQL syntax only. Never use INSERT/UPDATE/DELETE/DDL.
-- Reference tables without a schema prefix.
-- Do not end the statement with a semicolon.
-- Always add a sensible LIMIT when the result could be large.
+- PostgreSQL syntax only.
+- Match the kind of statement to the request: questions and lookups -> SELECT; "create/make a table" -> CREATE TABLE; "add/insert" -> INSERT; "change/update" -> UPDATE; "remove/delete" -> DELETE; "add a column", "drop a table" etc. -> ALTER / DROP. Never turn a CREATE/INSERT/UPDATE/DELETE request into a SELECT.
+- When the request is about the sample tables above, use their exact table and column names.
+- When the request mentions tables that are not in the schema (e.g. students, employees), write the SQL for those tables anyway with sensible names and types, and say so in "notes".
+- Use several statements separated by ";" only when the user asks for several things (e.g. create a table and add rows).
+- Reference tables without a schema prefix. Do not end the last statement with a semicolon.
+- For SELECT queries, add a sensible LIMIT when the result could be large, unless the user asked for a specific count.
 - Format the SQL over multiple lines with uppercase keywords.
-- The user may write in ${language}; always answer with English column aliases.
+- The user may write in ${language} or any other language (for example Tamil or Hindi); understand it fully. Keep SQL identifiers and column aliases in English, and write the explanation and notes in ${language}.
 
 Reply as JSON: {"sql": string, "explanation": [{"code": string, "text": string}], "notes": string}
-Each explanation item pairs one clause of your SQL with a short plain-English sentence.
-"notes" is one short sentence about correctness or performance.`,
+Each explanation item pairs one clause of your SQL with a short plain sentence.
+"notes" is one short sentence about correctness, assumptions or performance.`,
     },
     { role: "user", content: prompt },
   ]);
@@ -119,6 +128,8 @@ Each explanation item pairs one clause of your SQL with a short plain-English se
           .map((s) => ({ code: String(s.code ?? ""), text: String(s.text) }))
       : [],
     notes: typeof parsed.notes === "string" ? parsed.notes : "",
+    statementType: getStatementType(sql),
+    runnable: isReadOnlySql(sql),
   };
 }
 

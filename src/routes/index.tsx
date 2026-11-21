@@ -12,6 +12,10 @@ import {
   type ExplanationStep,
 } from "@/components/dolphin/AiExplanationPanel";
 import { generateSql, runQuery } from "@/lib/dolphin.functions";
+import { isReadOnlySql } from "@/lib/sql-kind";
+
+const NOT_RUN_NOTICE =
+  "This SQL changes tables or data, so it isn't run on the sample database. Copy it to use in your own database.";
 
 const title = "Dolphin AI Studio — SQL Workspace Hub";
 const description =
@@ -41,8 +45,15 @@ function Workspace() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [runState, setRunState] = useState<RunState | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function executeSql(sqlText: string, sourcePrompt: string) {
+    if (!isReadOnlySql(sqlText)) {
+      setRunState(null);
+      setNotice(NOT_RUN_NOTICE);
+      return;
+    }
+    setNotice(null);
     setIsRunning(true);
     try {
       const result = await run({ data: { sql: sqlText, prompt: sourcePrompt } });
@@ -66,6 +77,8 @@ function Workspace() {
     setIsGenerating(true);
     setSteps([]);
     setNotes("");
+    setNotice(null);
+    setRunState(null);
     try {
       const result = await generate({ data: { prompt, language } });
       setSql(result.sql);
@@ -100,7 +113,7 @@ function Workspace() {
             isRunning={isRunning}
             isGenerating={isGenerating}
           />
-          <ResultsPanel run={runState} isRunning={isRunning} sql={sql} />
+          <ResultsPanel run={runState} isRunning={isRunning} sql={sql} notice={notice} />
         </main>
         <AiExplanationPanel steps={steps} notes={notes} isLoading={isGenerating} />
       </div>

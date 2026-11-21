@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Hash, ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
+import { Hash, ShieldCheck, AlertTriangle, Loader2, Info } from "lucide-react";
+import { getStatementType } from "@/lib/sql-kind";
 
 type Cell = string | number | boolean | null;
 
@@ -14,16 +15,16 @@ export type RunState = {
 
 const TABS = ["Result (Preview)", "Query Info"] as const;
 
-type Props = { run: RunState | null; isRunning: boolean; sql: string };
+type Props = { run: RunState | null; isRunning: boolean; sql: string; notice?: string | null };
 
-export function ResultsPanel({ run, isRunning, sql }: Props) {
+export function ResultsPanel({ run, isRunning, sql, notice = null }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Result (Preview)");
 
   const info: [string, string][] = [
     ["Rows Returned", run ? `${run.rowCount}` : "—"],
     ["Execution Time", run ? `${(run.durationMs / 1000).toFixed(3)} sec` : "—"],
     ["Query Status", run ? (run.error ? "Failed" : "Success") : "Not run"],
-    ["Statement Type", sql.trim().toLowerCase().startsWith("with") ? "WITH / SELECT" : "SELECT"],
+    ["Statement Type", sql.trim() ? getStatementType(sql) : "—"],
     ["Database", "ecommerce_db"],
     ["Last Run", run?.ranAt ?? "—"],
   ];
@@ -53,6 +54,11 @@ export function ResultsPanel({ run, isRunning, sql }: Props) {
           {isRunning ? (
             <p className="flex items-center gap-2 px-4 py-6 text-[14.5px] text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Running query against your database...
+            </p>
+          ) : notice ? (
+            <p className="flex items-start gap-2 px-4 py-6 text-[14.5px] text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
+              {notice}
             </p>
           ) : run?.error ? (
             <p className="px-4 py-6 text-[14.5px] text-destructive">{run.error}</p>
@@ -113,7 +119,12 @@ export function ResultsPanel({ run, isRunning, sql }: Props) {
           </dl>
 
           <div className="mt-auto flex flex-col items-end gap-1.5 pt-6">
-            {run?.error ? (
+            {notice ? (
+              <>
+                <Info className="h-5 w-5 text-accent" strokeWidth={1.8} />
+                <span className="text-[14.5px] font-medium text-accent">Not run on sample data</span>
+              </>
+            ) : run?.error ? (
               <>
                 <AlertTriangle className="h-5 w-5 text-destructive" strokeWidth={1.8} />
                 <span className="text-[14.5px] font-medium text-destructive">Query failed</span>

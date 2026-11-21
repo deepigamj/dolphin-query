@@ -32,3 +32,4 @@ use the editor.
 ## Project architecture
 
 - Keep pages as TanStack file routes and server calls in `src/lib/*.functions.ts`, with server-only helpers in `*.server.ts`; this preserves the app's edge-safe request boundaries.
+- AI-generated SQL may be any statement type, but only read-only SELECT/WITH queries are executed; classify statements with the shared browser-safe helper in `src/lib/sql-kind.ts` so the UI and server agree.
