@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/Rathnadeepa3110/dolphin-ai-learning-studio.git (incomplete copy of https://github.com/akshayy-sudo/dolphin-ai-studio.git)",
+  "capabilities": [
+    {"capability": "code", "source": "All files from the user's repo; missing pages and server logic restored from the original dolphin-ai-studio repo", "outcome": "migrate", "status": "verified", "next_action": "None"},
+    {"capability": "schema", "source": "Original migration: demo store tables, practice problems/attempts, query history, read-only SQL function", "outcome": "migrate", "status": "verified", "next_action": "None"},
+    {"capability": "records", "source": "Demo rows and 10 practice problems seeded by the migration; no export of past history/attempts", "outcome": "migrate", "status": "verified", "next_action": "Import old history/attempts only if the user supplies exports"},
+    {"capability": "auth identities", "source": "No sign-in in source", "outcome": "not_present", "status": "not_applicable", "next_action": "None"},
+    {"capability": "authorization", "source": "Public reads; writes and SQL execution server-side only", "outcome": "migrate", "status": "verified", "next_action": "None"},
+    {"capability": "external providers", "source": "Lovable AI Gateway (google/gemini-3.6-flash)", "outcome": "preserve", "status": "verified", "next_action": "None"},
+    {"capability": "uploaded file bytes", "source": "Static logo only", "outcome": "migrate", "status": "verified", "next_action": "None"},
+    {"capability": "public endpoints / callbacks / webhooks / schedules", "source": "None besides app-internal server functions", "outcome": "not_present", "status": "not_applicable", "next_action": "None"},
+    {"capability": "secrets", "source": "Source .env excluded; uses project-managed LOVABLE_API_KEY", "outcome": "use_managed_secret", "status": "verified", "next_action": "None"},
+    {"capability": "verification", "source": "Workspace generate+run, Practice check, History, all four pages load", "outcome": "verify", "status": "verified", "next_action": "Database Designer AI generation not exercised end-to-end"}
+  ]
+}
