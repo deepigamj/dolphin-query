@@ -265,7 +265,7 @@ Rules:
 export type ConnectedTable = { name: string; columns: string[] };
 
 export async function listLiveSchema(): Promise<{ database: string; tables: ConnectedTable[] }> {
-  const result = await runReadOnlySql(`SELECT c.table_name AS t,
+  const result = await runReadOnlySql(`SELECT c.table_name AS table_name,
        string_agg(c.column_name, ',' ORDER BY c.ordinal_position) AS cols
 FROM information_schema.columns c
 WHERE c.table_schema = 'demo'
@@ -275,7 +275,7 @@ ORDER BY c.table_name`);
   return {
     database: "demo",
     tables: result.rows.map((r) => ({
-      name: String(r["t"] ?? ""),
+      name: String(r["table_name"] ?? ""),
       columns: String(r["cols"] ?? "").split(",").filter(Boolean),
     })),
   };
