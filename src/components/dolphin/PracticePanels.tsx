@@ -1,4 +1,5 @@
-import { Globe2, CheckCircle2, Flame, Sparkles, BarChart3, Table2 } from "lucide-react";
+import { Globe2, CheckCircle2, Circle, Flame, Sparkles, BarChart3, Table2 } from "lucide-react";
+import { topicStatus } from "@/lib/practice-progress";
 
 export type Problem = {
   id: string;
@@ -30,6 +31,10 @@ const TOPICS = [
 
 type SidebarProps = {
   problems: Problem[];
+  filtered: Problem[];
+  solvedIds: ReadonlySet<string>;
+  activeProblemId: string | null;
+  onSelectProblem: (id: string) => void;
   activeLevel: string | null;
   onLevelChange: (level: string | null) => void;
   activeTopic: string | null;
@@ -40,6 +45,10 @@ type SidebarProps = {
 
 export function PracticeSidebar({
   problems,
+  filtered,
+  solvedIds,
+  activeProblemId,
+  onSelectProblem,
   activeLevel,
   onLevelChange,
   activeTopic,
@@ -94,22 +103,75 @@ export function PracticeSidebar({
           TOPICS
         </span>
         <ul className="mt-2 flex flex-col">
-          {TOPICS.map((t) => (
-            <li key={t}>
-              <button
-                type="button"
-                onClick={() => onTopicChange(activeTopic === t ? null : t)}
-                className={`flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-[14.5px] transition-colors ${
-                  activeTopic === t
-                    ? "bg-secondary text-foreground"
-                    : "text-foreground/85 hover:bg-secondary/60"
-                }`}
-              >
-                <Table2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
-                {t}
-              </button>
-            </li>
-          ))}
+          {TOPICS.map((t) => {
+            const status = topicStatus(problems, solvedIds, t);
+            const isActive = activeTopic === t;
+            return (
+              <li key={t}>
+                <button
+                  type="button"
+                  onClick={() => onTopicChange(isActive ? null : t)}
+                  className={`flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-[14.5px] transition-colors ${
+                    status.complete
+                      ? isActive
+                        ? "bg-success/25 font-semibold text-success ring-1 ring-success/50"
+                        : "bg-success/10 font-semibold text-success hover:bg-success/20"
+                      : isActive
+                        ? "bg-secondary text-foreground"
+                        : "text-foreground/85 hover:bg-secondary/60"
+                  }`}
+                >
+                  {status.complete ? (
+                    <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={2} />
+                  ) : (
+                    <Table2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
+                  )}
+                  <span className="flex-1">{t}</span>
+                  {status.total > 0 ? (
+                    <span
+                      className={`text-[13px] ${status.solved > 0 ? "text-success" : "text-muted-foreground"}`}
+                    >
+                      {status.solved}/{status.total}
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <span className="mt-6 block text-[13px] font-medium tracking-wide text-muted-foreground">
+          PROBLEMS ({filtered.length})
+        </span>
+        <ul className="mt-2 flex flex-col gap-0.5">
+          {filtered.map((p) => {
+            const solved = solvedIds.has(p.id);
+            const isActive = p.id === activeProblemId;
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectProblem(p.id)}
+                  className={`flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left text-[14px] transition-colors ${
+                    isActive ? "bg-primary/20 ring-1 ring-primary/50" : "hover:bg-secondary/60"
+                  } ${solved ? "text-success" : "text-foreground/85"}`}
+                >
+                  {solved ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />
+                  ) : (
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold">#{p.number}</span>{" "}
+                    <span className="line-clamp-2">{p.question}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {filtered.length === 0 ? (
+            <li className="px-2 py-2 text-[14px] text-muted-foreground">No problems for this filter.</li>
+          ) : null}
         </ul>
       </div>
 

@@ -15,9 +15,15 @@ export type RunState = {
 
 const TABS = ["Result (Preview)", "Query Info"] as const;
 
-type Props = { run: RunState | null; isRunning: boolean; sql: string; notice?: string | null };
+type Props = {
+  run: RunState | null;
+  isRunning: boolean;
+  sql: string;
+  notice?: string | null;
+  databaseName?: string;
+};
 
-export function ResultsPanel({ run, isRunning, sql, notice = null }: Props) {
+export function ResultsPanel({ run, isRunning, sql, notice = null, databaseName = "ecommerce_db" }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Result (Preview)");
 
   const info: [string, string][] = [
@@ -25,7 +31,7 @@ export function ResultsPanel({ run, isRunning, sql, notice = null }: Props) {
     ["Execution Time", run ? `${(run.durationMs / 1000).toFixed(3)} sec` : "—"],
     ["Query Status", run ? (run.error ? "Failed" : "Success") : "Not run"],
     ["Statement Type", sql.trim() ? getStatementType(sql) : "—"],
-    ["Database", "ecommerce_db"],
+    ["Database", databaseName],
     ["Last Run", run?.ranAt ?? "—"],
   ];
 

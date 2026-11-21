@@ -87,21 +87,24 @@ function parseJson<T>(raw: string): T {
 export async function generateSqlFromPrompt(
   prompt: string,
   language: string,
+  database: string = "demo",
 ): Promise<GeneratedQuery> {
+  const schemaText = await describeDatabase(database);
+  const dbLabel = database === "demo" ? "sample store" : database;
   const raw = await callGateway([
     {
       role: "system",
       content: `You are a senior PostgreSQL engineer and SQL teacher inside "Dolphin AI Studio".
 Write the SQL that does EXACTLY what the user asked for. Never answer a different question.
 
-The sample database has this schema:
+The selected database ("${dbLabel}") has this schema:
 
-${DEMO_SCHEMA}
+${schemaText}
 
 Rules:
 - PostgreSQL syntax only.
 - Match the kind of statement to the request: questions and lookups -> SELECT; "create/make a table" -> CREATE TABLE; "add/insert" -> INSERT; "change/update" -> UPDATE; "remove/delete" -> DELETE; "add a column", "drop a table" etc. -> ALTER / DROP. Never turn a CREATE/INSERT/UPDATE/DELETE request into a SELECT.
-- When the request is about the sample tables above, use their exact table and column names.
+- When the request is about the tables above, use their exact table and column names.
 - When the request mentions tables that are not in the schema (e.g. students, employees), write the SQL for those tables anyway with sensible names and types, and say so in "notes".
 - Use several statements separated by ";" only when the user asks for several things (e.g. create a table and add rows).
 - Reference tables without a schema prefix. Do not end the last statement with a semicolon.
@@ -153,10 +156,11 @@ Reply as JSON: {"explanation": [{"code": string, "text": string}]} — one item 
     : [];
 }
 
-export async function runReadOnlySql(sql: string): Promise<QueryResult> {
+export async function runReadOnlySql(sql: string, database: string = "demo"): Promise<QueryResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const started = Date.now();
-  const { data, error } = await supabaseAdmin.rpc("exec_demo_readonly", {
+  const { data, error } = await supabaseAdmin.rpc("exec_readonly_in", {
+    p_schema: database,
     query_text: sql,
   });
   const durationMs = Date.now() - started;
@@ -273,21 +277,116 @@ Rules:
   };
 }
 
-export type ConnectedTable = { name: string; columns: string[] };
+export type ConnectedColumn = { name: string; type: string };
+export type ConnectedTable = { name: string; columns: ConnectedColumn[] };
+export type ConnectedDatabase = {
+  schema: string;
+  name: string;
+  kind: "sample" | "design";
+  tables: ConnectedTable[];
+};
 
-export async function listLiveSchema(): Promise<{ database: string; tables: ConnectedTable[] }> {
-  const result = await runReadOnlySql(`SELECT c.table_name AS table_name,
-       string_agg(c.column_name, ',' ORDER BY c.ordinal_position) AS cols
+export async function listLiveSchema(): Promise<ConnectedDatabase[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [result, { data: designs }] = await Promise.all([
+    runReadOnlySql(`SELECT c.table_schema AS schema_name,
+       c.table_name AS table_name,
+       string_agg(c.column_name || ':' || c.data_type, ',' ORDER BY c.ordinal_position) AS cols
 FROM information_schema.columns c
-WHERE c.table_schema = 'demo'
-GROUP BY c.table_name
-ORDER BY c.table_name`);
+WHERE c.table_schema = 'demo' OR c.table_schema LIKE 'd\\_%'
+GROUP BY c.table_schema, c.table_name
+ORDER BY c.table_schema, c.table_name`),
+    supabaseAdmin
+      .from("saved_designs")
+      .select("schema_name, database_name, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
 
-  return {
-    database: "demo",
-    tables: result.rows.map((r) => ({
+  const bySchema = new Map<string, ConnectedTable[]>();
+  for (const r of result.rows) {
+    const schema = String(r["schema_name"] ?? "");
+    const list = bySchema.get(schema) ?? [];
+    list.push({
       name: String(r["table_name"] ?? ""),
-      columns: String(r["cols"] ?? "").split(",").filter(Boolean),
-    })),
-  };
+      columns: String(r["cols"] ?? "")
+        .split(",")
+        .filter(Boolean)
+        .map((pair) => {
+          const [name = "", type = ""] = pair.split(":");
+          return { name, type };
+        }),
+    });
+    bySchema.set(schema, list);
+  }
+
+  const out: ConnectedDatabase[] = [
+    { schema: "demo", name: "ecommerce_db", kind: "sample", tables: bySchema.get("demo") ?? [] },
+  ];
+  for (const d of designs ?? []) {
+    if (!bySchema.has(d.schema_name)) continue;
+    out.push({
+      schema: d.schema_name,
+      name: d.database_name,
+      kind: "design",
+      tables: bySchema.get(d.schema_name) ?? [],
+    });
+  }
+  return out;
+}
+
+/** Schema text for the AI prompt: the hand-written sample schema, or a design's live tables. */
+export async function describeDatabase(database: string): Promise<string> {
+  if (database === "demo") return DEMO_SCHEMA;
+  const all = await listLiveSchema();
+  const db = all.find((d) => d.schema === database);
+  if (!db) throw new Error("That database no longer exists. Pick another one in the sidebar.");
+  return db.tables
+    .map((t) => `${t.name}(${t.columns.map((c) => `${c.name} ${c.type}`).join(", ")})`)
+    .join("\n");
+}
+
+/** Turns any AI-provided name into a safe lowercase SQL identifier. */
+export function toIdentifier(raw: string, fallback: string): string {
+  let id = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+  if (!id) id = fallback;
+  if (/^[0-9]/.test(id)) id = `_${id}`;
+  return id;
+}
+
+/** Creates the design as a real (empty) database the Workspace can browse and query. */
+export async function createDesignInWorkspace(design: SchemaDesignDTO): Promise<string> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const usedTables = new Set<string>();
+  const tables = design.tables.slice(0, 20).map((t, i) => {
+    let name = toIdentifier(t.name, `table_${i + 1}`);
+    while (usedTables.has(name)) name = `${name}_${i + 1}`;
+    usedTables.add(name);
+    const usedCols = new Set<string>();
+    const columns = t.columns.slice(0, 40).map((c, j) => {
+      let col = toIdentifier(c.name, `column_${j + 1}`);
+      while (usedCols.has(col)) col = `${col}_${j + 1}`;
+      usedCols.add(col);
+      return { name: col, type: c.type, key: c.key };
+    });
+    return { name, columns };
+  });
+
+  const { data: schema, error } = await supabaseAdmin.rpc("create_design_schema", {
+    p_base: design.databaseName,
+    p_tables: tables,
+  });
+  if (error || !schema) throw new Error(error?.message ?? "Could not create the database");
+
+  await supabaseAdmin.from("saved_designs").insert({
+    database_name: design.databaseName,
+    schema_name: schema,
+    dialect: design.dialect,
+    design: JSON.parse(JSON.stringify(design)),
+  });
+  return schema;
 }

@@ -1,16 +1,17 @@
 import { useState } from "react";
 import {
   Plus, Database, Table2, GitBranch, ChevronDown, ChevronRight,
-  ListOrdered, Layers, Clock, Link2, KeyRound,
+  ListOrdered, Layers, Clock, Link2, KeyRound, ArrowUpRight,
 } from "lucide-react";
 import type { SchemaDesign } from "./schema-data";
 
 type Props = {
   design: SchemaDesign | null;
   onNewDesign: () => void;
+  onOpenInWorkspace: (schema: string) => void;
 };
 
-export function DesignerSidebar({ design, onNewDesign }: Props) {
+export function DesignerSidebar({ design, onNewDesign, onOpenInWorkspace }: Props) {
   const [tablesOpen, setTablesOpen] = useState(true);
   const [openTable, setOpenTable] = useState<string | null>(null);
 
@@ -45,6 +46,16 @@ export function DesignerSidebar({ design, onNewDesign }: Props) {
             <Database className="h-[18px] w-[18px] shrink-0 text-accent" strokeWidth={1.8} />
             <span className="flex-1 truncate">{design.databaseName} (AI Generated)</span>
           </div>
+          {design.workspaceSchema ? (
+            <button
+              type="button"
+              onClick={() => onOpenInWorkspace(design.workspaceSchema!)}
+              className="mt-1 flex items-center justify-center gap-2 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-[14px] font-medium text-success transition-colors hover:bg-success/20"
+            >
+              Added to Workspace — open
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+            </button>
+          ) : null}
 
           <button
             type="button"

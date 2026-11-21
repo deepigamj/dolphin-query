@@ -94,33 +94,78 @@ export type Database = {
       query_history: {
         Row: {
           created_at: string
+          database_name: string
           duration_ms: number
           error: string | null
           id: string
+          is_correct: boolean | null
+          problem_number: number | null
           prompt: string
+          result_columns: Json
+          result_rows: Json
           row_count: number
+          source: string
           sql: string
           status: string
         }
         Insert: {
           created_at?: string
+          database_name?: string
           duration_ms?: number
           error?: string | null
           id?: string
+          is_correct?: boolean | null
+          problem_number?: number | null
           prompt: string
+          result_columns?: Json
+          result_rows?: Json
           row_count?: number
+          source?: string
           sql: string
           status?: string
         }
         Update: {
           created_at?: string
+          database_name?: string
           duration_ms?: number
           error?: string | null
           id?: string
+          is_correct?: boolean | null
+          problem_number?: number | null
           prompt?: string
+          result_columns?: Json
+          result_rows?: Json
           row_count?: number
+          source?: string
           sql?: string
           status?: string
+        }
+        Relationships: []
+      }
+      saved_designs: {
+        Row: {
+          created_at: string
+          database_name: string
+          design: Json
+          dialect: string
+          id: string
+          schema_name: string
+        }
+        Insert: {
+          created_at?: string
+          database_name: string
+          design: Json
+          dialect: string
+          id?: string
+          schema_name: string
+        }
+        Update: {
+          created_at?: string
+          database_name?: string
+          design?: Json
+          dialect?: string
+          id?: string
+          schema_name?: string
         }
         Relationships: []
       }
@@ -129,7 +174,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_design_schema: {
+        Args: { p_base: string; p_tables: Json }
+        Returns: string
+      }
       exec_demo_readonly: { Args: { query_text: string }; Returns: Json }
+      exec_readonly_in: {
+        Args: { p_schema: string; query_text: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

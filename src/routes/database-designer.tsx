@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,6 +34,8 @@ export const Route = createFileRoute("/database-designer")({
 
 function DatabaseDesigner() {
   const design = useServerFn(designSchema);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [prompt, setPrompt] = useState("");
   const [dialect, setDialect] = useState("MySQL");
@@ -44,7 +47,23 @@ function DatabaseDesigner() {
     try {
       const result = await design({ data: { prompt, dialect } });
       setSchema(result as SchemaDesign);
-      toast.success(`Generated ${result.tables.length} tables for ${result.databaseName}`);
+      const schemaName = result.workspaceSchema;
+      if (schemaName) {
+        await queryClient.invalidateQueries({ queryKey: ["live-schema"] });
+        toast.success(`Generated ${result.tables.length} tables for ${result.databaseName}`, {
+          description: "It's now in the Workspace database list.",
+          action: {
+            label: "Open in Workspace",
+            onClick: () => void navigate({ to: "/", search: { db: schemaName } }),
+          },
+        });
+      } else {
+        toast.success(`Generated ${result.tables.length} tables for ${result.databaseName}`, {
+          description: result.workspaceError
+            ? `Couldn't add it to the Workspace: ${result.workspaceError}`
+            : undefined,
+        });
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not generate the schema");
     } finally {
@@ -58,6 +77,7 @@ function DatabaseDesigner() {
       <div className="flex flex-1 gap-4 overflow-hidden p-4">
         <DesignerSidebar
           design={schema}
+          onOpenInWorkspace={(db) => void navigate({ to: "/", search: { db } })}
           onNewDesign={() => {
             setSchema(null);
             setPrompt("");

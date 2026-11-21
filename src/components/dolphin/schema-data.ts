@@ -15,6 +15,9 @@ export type SchemaDesign = {
   validation: string[];
   notes: string;
   generatedAt: string;
+  /** Workspace database created from this design, when that succeeded. */
+  workspaceSchema?: string | null;
+  workspaceError?: string | null;
 };
 
 export const ACCENTS = ["accent", "primary", "success", "number", "keyword"] as const;

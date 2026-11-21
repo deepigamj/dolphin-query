@@ -15,6 +15,13 @@
       "when": 1795245586388,
       "tag": "0001_lock_history_and_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795246446697,
+      "tag": "0002_history_outputs_and_workspace_designs",
+      "breakpoints": true
     }
   ]
 }

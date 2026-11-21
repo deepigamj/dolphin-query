@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
+  ArrowRight,
   Bookmark,
   RefreshCw,
   FileCode2,
@@ -36,6 +36,7 @@ import {
   getProgress,
   explainQuery,
 } from "@/lib/dolphin.functions";
+import { nextProblem, pickProblem } from "@/lib/practice-progress";
 
 const title = "Practice Mode — Dolphin AI Studio";
 const description =
@@ -78,6 +79,7 @@ function PracticeMode() {
   const [isExplaining, setIsExplaining] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState({ solved: 0, total: 0 });
+  const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
   const [expected, setExpected] = useState<{ columns: string[]; rows: Record<string, Cell>[] }>({
     columns: [],
     rows: [],
@@ -97,9 +99,11 @@ function PracticeMode() {
     void (async () => {
       try {
         const [rows, prog] = await Promise.all([fetchProblems(), fetchProgress()]);
+        const solved = new Set(prog.solvedIds);
         setProblems(rows as Problem[]);
-        setProgress(prog);
-        setActiveId((rows[0] as Problem | undefined)?.id ?? null);
+        setProgress({ solved: prog.solved, total: prog.total });
+        setSolvedIds(solved);
+        setActiveId(pickProblem(rows as Problem[], solved)?.id ?? null);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not load problems");
       }
@@ -115,6 +119,31 @@ function PracticeMode() {
   );
 
   const problem = problems.find((p) => p.id === activeId) ?? filtered[0] ?? problems[0];
+  const isSolved = problem ? solvedIds.has(problem.id) : false;
+
+  async function refreshProgress() {
+    const prog = await fetchProgress();
+    setProgress({ solved: prog.solved, total: prog.total });
+    setSolvedIds(new Set(prog.solvedIds));
+  }
+
+  /** Changing level or topic jumps to the first unsolved question that matches. */
+  function applyFilter(nextLevel: string | null, nextTopic: string | null) {
+    setLevel(nextLevel);
+    setTopic(nextTopic);
+    const matches = problems.filter(
+      (p) => (!nextLevel || p.difficulty === nextLevel) && (!nextTopic || p.topic === nextTopic),
+    );
+    const target = pickProblem(matches, solvedIds);
+    if (target) setActiveId(target.id);
+    else toast.info("No problems match that level and topic yet.");
+  }
+
+  function goNext() {
+    const list = filtered.length > 0 ? filtered : problems;
+    const target = nextProblem(list, problem?.id ?? null);
+    if (target) setActiveId(target.id);
+  }
 
   useEffect(() => {
     setSql("");
@@ -138,8 +167,8 @@ function PracticeMode() {
         columns: res.columns,
         rows: res.rows,
       });
-      if (alsoSubmit) {
-        setProgress(await fetchProgress());
+      await refreshProgress();
+      if (alsoSubmit || res.isCorrect) {
         toast[res.isCorrect ? "success" : "error"](
           res.isCorrect ? "Correct! Problem solved." : "Not quite — results don't match yet.",
         );
@@ -181,10 +210,14 @@ function PracticeMode() {
       <div className="flex flex-1 gap-4 overflow-hidden p-4">
         <PracticeSidebar
           problems={problems}
+          filtered={filtered}
+          solvedIds={solvedIds}
+          activeProblemId={problem?.id ?? null}
+          onSelectProblem={setActiveId}
           activeLevel={level}
-          onLevelChange={setLevel}
+          onLevelChange={(l) => applyFilter(l, topic)}
           activeTopic={topic}
-          onTopicChange={setTopic}
+          onTopicChange={(t) => applyFilter(level, t)}
           solved={progress.solved}
           total={progress.total}
         />
@@ -192,9 +225,20 @@ function PracticeMode() {
         <main className="scroll-slim flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
           <section className="panel-surface p-6">
             <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-[15px] text-muted-foreground">
-                <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.8} />
-                Back to Problems
+              <div className="flex items-center gap-3">
+                {problem ? (
+                  <>
+                    <span className="rounded-full bg-secondary px-3 py-1 text-[14px] font-medium text-foreground/85">
+                      {problem.topic}
+                    </span>
+                    {isSolved ? (
+                      <span className="flex items-center gap-1.5 rounded-full bg-success/20 px-3 py-1 text-[14px] font-semibold text-success">
+                        <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                        Solved
+                      </span>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
               <div className="flex items-center gap-3">
                 {problem ? (
@@ -212,6 +256,14 @@ function PracticeMode() {
                   </>
                 ) : null}
                 <Bookmark className="h-[18px] w-[18px] text-muted-foreground" strokeWidth={1.8} />
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary/40 px-3 py-1.5 text-[14px] font-medium transition-colors hover:bg-secondary"
+                >
+                  Next problem
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+                </button>
               </div>
             </div>
 
