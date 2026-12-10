@@ -148,8 +148,8 @@ export const listHistory = createServerFn({ method: "POST" })
   });
 
 export const listProblems = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data, error } = await supabase
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
     .from("practice_problems")
     .select("id, number, difficulty, topic, question, tables, hint, pro_tip")
     .order("number", { ascending: true });
@@ -245,10 +245,9 @@ export const checkAnswer = createServerFn({ method: "POST" })
 
 export const getProgress = createServerFn({ method: "GET" }).handler(async () => {
   // practice_attempts is closed to direct browser access; only solved ids leave the server.
-  const { supabase } = await import("@/integrations/supabase/client");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const [{ count: total }, { data: attempts }] = await Promise.all([
-    supabase.from("practice_problems").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("practice_problems").select("id", { count: "exact", head: true }),
     supabaseAdmin.from("practice_attempts").select("problem_id").eq("is_correct", true),
   ]);
   const solvedIds = [...new Set((attempts ?? []).map((a) => a.problem_id))];

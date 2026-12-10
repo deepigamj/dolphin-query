@@ -22,6 +22,13 @@
       "when": 1795246446697,
       "tag": "0002_history_outputs_and_workspace_designs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796920910769,
+      "tag": "0003_lock_practice_problems",
+      "breakpoints": true
     }
   ]
 }
