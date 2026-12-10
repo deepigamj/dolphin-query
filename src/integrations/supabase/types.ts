@@ -24,6 +24,7 @@ export type Database = {
           row_count: number
           submitted_sql: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_ms?: number
@@ -65,6 +66,7 @@ export type Database = {
           tables: string[]
           topic: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           difficulty: string
@@ -101,13 +103,14 @@ export type Database = {
           is_correct: boolean | null
           problem_number: number | null
           prompt: string
-          result_columns: Json
-          result_rows: Json
+          result_columns: NonNullable<Json>
+          result_rows: NonNullable<Json>
           row_count: number
           source: string
           sql: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           database_name?: string
@@ -117,8 +120,8 @@ export type Database = {
           is_correct?: boolean | null
           problem_number?: number | null
           prompt: string
-          result_columns?: Json
-          result_rows?: Json
+          result_columns?: NonNullable<Json>
+          result_rows?: NonNullable<Json>
           row_count?: number
           source?: string
           sql: string
@@ -133,8 +136,8 @@ export type Database = {
           is_correct?: boolean | null
           problem_number?: number | null
           prompt?: string
-          result_columns?: Json
-          result_rows?: Json
+          result_columns?: NonNullable<Json>
+          result_rows?: NonNullable<Json>
           row_count?: number
           source?: string
           sql?: string
@@ -146,15 +149,16 @@ export type Database = {
         Row: {
           created_at: string
           database_name: string
-          design: Json
+          design: NonNullable<Json>
           dialect: string
           id: string
           schema_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           database_name: string
-          design: Json
+          design: NonNullable<Json>
           dialect: string
           id?: string
           schema_name: string
@@ -162,7 +166,7 @@ export type Database = {
         Update: {
           created_at?: string
           database_name?: string
-          design?: Json
+          design?: NonNullable<Json>
           dialect?: string
           id?: string
           schema_name?: string
